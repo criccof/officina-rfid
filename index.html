@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Officina RFID</title>
+<meta name="claude:search" content="App da telefono per un negozio di abbigliamento che legge e scrive adesivi NFC con Chrome su Android. Si associa un adesivo a un prodotto, lo si legge, lo si segna come venduto o reso e si simula il controllo alla porta con allarme. Interfaccia scura a pulsanti grandi, simile a un terminale di cassa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--card:#10335a;--ink:#fff;--soft:#b9cbe0;--sky:#8fd3ff;--pink:#ff5c8a;--ok:#5ee6a8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:20px 16px 8px;max-width:640px;margin:auto}
+h1{font-weight:300;font-size:36px;line-height:1.05;margin:0}
+#mode{color:var(--soft);font-size:14px;margin:6px 0 0}
+</style>
+<header>
+  <h1>Officina RFID</h1>
+  <p id="mode">Controllo NFC…</p>
+</header>
+
+<style>
+main{max-width:640px;margin:auto;padding:8px 16px 32px}
+#screen{background:var(--card);border-radius:18px;padding:22px 18px;min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:6px;transition:background .2s}
+#screen.wait{background:#163f6c}
+#screen.alarm{background:var(--pink);color:#2a0010}
+#screen.good{background:#0f4d3d}
+#big{font-size:26px;font-weight:700;line-height:1.15;margin:0}
+#small{color:var(--soft);margin:0}
+#screen.alarm #small{color:#4a0020}
+#epc{font-family:ui-monospace,monospace;font-size:13px;color:var(--sky);word-break:break-all;margin:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.grid button{min-height:64px;border:0;border-radius:14px;background:#1b4b7e;color:var(--ink);font-weight:700;font-size:17px;cursor:pointer}
+.grid button.main{background:var(--sky);color:#06213d}
+.grid button.porta{grid-column:1/-1;background:transparent;border:2px solid var(--pink);color:var(--pink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+#stop{display:none;width:100%;margin-top:10px;min-height:48px;border:0;border-radius:12px;background:#28507d;color:var(--ink)}
+</style>
+<main>
+  <section id="screen" aria-live="polite">
+    <p id="big">Pronto</p>
+    <p id="small">Scegli cosa fare, poi avvicina l'adesivo al retro del telefono.</p>
+    <p id="epc"></p>
+  </section>
+  <button id="stop">Annulla</button>
+  <div class="grid">
+    <button class="main" id="b-leggi">Leggi</button>
+    <button class="main" id="b-associa">Associa</button>
+    <button id="b-vendi">Vendi</button>
+    <button id="b-reso">Reso</button>
+    <button class="porta" id="b-porta">Simula porta (allarme)</button>
+  </div>
+
+<style>
+#pick{display:none;margin-top:18px}
+#pick input{width:100%;min-height:48px;border-radius:12px;border:0;padding:0 14px;font-size:16px;background:#fff;color:#0a2540}
+#list{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+#list button{width:100%;text-align:left;border:0;border-radius:12px;padding:12px 14px;background:#163f6c;color:var(--ink);cursor:pointer}
+#list b{display:block}#list span{color:var(--soft);font-size:14px}
+#note{color:var(--soft);font-size:13px;margin:8px 0 0}
+</style>
+  <section id="pick">
+    <input id="q" type="search" placeholder="Cerca: marca, modello, taglia, SKU" autocomplete="off">
+    <ul id="list"></ul>
+    <p id="note">Catalogo di prova: 103 varianti disponibili prese da Shopify il 23/12/2026.</p>
+  </section>
+
+<style>
+h2{font-size:18px;margin:26px 0 8px}
+#log{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+#log li{background:#0e2d4f;border-radius:10px;padding:8px 12px;font-size:14px;color:var(--soft)}
+#log b{color:var(--ink);font-weight:500}
+</style>
+  <h2>Ultime operazioni</h2>
+  <ul id="log"><li>Nessuna operazione ancora.</li></ul>
+</main>
+
+<script>
+{
+const CATALOGO = [[62431841223043,"NEW BALANCE Sneaker 9060 Triple White","BIANCO / 36","U9060NRJ","179.90"],[62431841452419,"NEW BALANCE Sneaker 9060 Triple White","BIANCO / 39½","U9060NRJ","179.90"],[62708064420227,"Stivale alto Guess","MARRONE / 36","FL7HORELE11","101.00"],[63660917948803,"KAPPA Logo Falec – Carattere Sportivo Metropolitano","NERO-GRIGIO / 2XL","331r2kw","60.00"],[63660917916035,"KAPPA Logo Falec – Carattere Sportivo Metropolitano","NERO-GRIGIO / XL","331r2kw","60.00"],[63660917883267,"KAPPA Logo Falec – Carattere Sportivo Metropolitano","NERO-GRIGIO / L","331r2kw","60.00"],[63660917850499,"KAPPA Logo Falec – Carattere Sportivo Metropolitano","NERO-GRIGIO / M","331r2kw","60.00"],[63660906742147,"KAPPA Logo Faedi – Spirito Libero in Movimento","NERO / 2XL","331r2mw","60.00"],[63660906676611,"KAPPA Logo Faedi – Spirito Libero in Movimento","NERO / L","331r2mw","60.00"],[63660906611075,"KAPPA Logo Faedi – Spirito Libero in Movimento","NERO / S","331r2mw","60.00"],[63660714230147,"KAPPA Logo Falec – Carattere Sportivo Metropolitano","BLU-NERO / XL","331r2kw","60.00"],[63660714197379,"KAPPA Logo Falec – Carattere Sportivo Metropolitano","BLU-NERO / L","331r2kw","60.00"],[63660714164611,"KAPPA Logo Falec – Carattere Sportivo Metropolitano","BLU-NERO / M","331r2kw","60.00"],[63660714131843,"KAPPA Logo Falec – Carattere Sportivo Metropolitano","BLU-NERO / S","331r2kw","60.00"],[63660696633731,"KAPPA Logo Fesa – Energia Urbana in Movimento","BEIGE-MARRONE / 2XL","331R2PW","60.00"],[63660696600963,"KAPPA Logo Fesa – Energia Urbana in Movimento","BEIGE-MARRONE / XL","331R2PW","60.00"],[63660696568195,"KAPPA Logo Fesa – Energia Urbana in Movimento","BEIGE-MARRONE / L","331R2PW","60.00"],[63660696535427,"KAPPA Logo Fesa – Energia Urbana in Movimento","BEIGE-MARRONE / M","331R2PW","60.00"],[63660696502659,"KAPPA Logo Fesa – Energia Urbana in Movimento","BEIGE-MARRONE / S","331R2PW","60.00"],[63660641616259,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","NERO / XL","183328","60.00"],[63660641583491,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","NERO / L","183328","60.00"],[63660641550723,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","NERO / M","183328","60.00"],[63660641517955,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","NERO / S","183328","60.00"],[63660641485187,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","NERO / XS","183328","60.00"],[63660641452419,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","ROSA / XL","183328","60.00"],[63660641419651,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","ROSA / L","183328","60.00"],[63660641386883,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","ROSA / M","183328","60.00"],[63660641354115,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","ROSA / S","183328","60.00"],[63660641321347,"DIADORA L. Tracksuit HZ BR Set – Libertà di Linee Contemporanee","ROSA / XS","183328","60.00"],[63660632998275,"DIADORA Tracksuit FZ II – Eleganza Sportiva Quotidiana","NERO / 2XL","183340","60.00"],[63660632965507,"DIADORA Tracksuit FZ II – Eleganza Sportiva Quotidiana","NERO / XL","183340","60.00"],[63660632932739,"DIADORA Tracksuit FZ II – Eleganza Sportiva Quotidiana","NERO / L","183340","60.00"],[63660632899971,"DIADORA Tracksuit FZ II – Eleganza Sportiva Quotidiana","NERO / M","183340","60.00"],[63660632867203,"DIADORA Tracksuit FZ II – Eleganza Sportiva Quotidiana","NERO / S","183340","60.00"],[63660625363331,"DIADORA L. Tracksuit Hoodie FZ BR Set – Morbida Armonia Urbana","NERO-ROSA / XL","183327","60.00"],[63660625330563,"DIADORA L. Tracksuit Hoodie FZ BR Set – Morbida Armonia Urbana","NERO-ROSA / L","183327","60.00"],[63660625297795,"DIADORA L. Tracksuit Hoodie FZ BR Set – Morbida Armonia Urbana","NERO-ROSA / M","183327","60.00"],[63660625265027,"DIADORA L. Tracksuit Hoodie FZ BR Set – Morbida Armonia Urbana","NERO-ROSA / S","183327","60.00"],[63660625232259,"DIADORA L. Tracksuit Hoodie FZ BR Set – Morbida Armonia Urbana","NERO-ROSA / XS","183327","60.00"],[63660412961155,"KAPPA Logo Fesa – Energia Urbana in Movimento","VIOLA-NERO / 2XL","331R2PW","60.00"],[63660412928387,"KAPPA Logo Fesa – Energia Urbana in Movimento","VIOLA-NERO / XL","331R2PW","60.00"],[63660412895619,"KAPPA Logo Fesa – Energia Urbana in Movimento","VIOLA-NERO / L","331R2PW","60.00"],[63660412862851,"KAPPA Logo Fesa – Energia Urbana in Movimento","VIOLA-NERO / M","331R2PW","60.00"],[63660412830083,"KAPPA Logo Fesa – Energia Urbana in Movimento","VIOLA-NERO / S","331R2PW","60.00"],[63656498528643,"NEW BALANCE 9060 – Linee Fluide, Stile Senza Tempo","BEIGE-ROSA / 39","U9060ERD","139.00"],[63656498495875,"NEW BALANCE 9060 – Linee Fluide, Stile Senza Tempo","BEIGE-ROSA / 38,5","U9060ERD","139.00"],[63656498463107,"NEW BALANCE 9060 – Linee Fluide, Stile Senza Tempo","BEIGE-ROSA / 37,5","U9060ERD","139.00"],[63656498266499,"NEW BALANCE 9060 – Linee Fluide, Stile Senza Tempo","BEIGE-ROSA / 40","U9060ERD","139.00"],[63656498200963,"NEW BALANCE 9060 – Linee Fluide, Stile Senza Tempo","BEIGE-ROSA / 38","U9060ERD","139.00"],[63656498168195,"NEW BALANCE 9060 – Linee Fluide, Stile Senza Tempo","BEIGE-ROSA / 37","U9060ERD","139.00"],[63656498135427,"NEW BALANCE 9060 – Linee Fluide, Stile Senza Tempo","BEIGE-ROSA / 36","U9060ERD","139.00"],[63647638552963,"ADIDAS Sneaker XLG Runner Deluxe","SABBIA / 46","KZ7205","179.90"],[63647638487427,"ADIDAS Sneaker XLG Runner Deluxe","SABBIA / 44","","179.90"],[63647638454659,"ADIDAS Sneaker XLG Runner Deluxe","SABBIA / 43","KZ7205","179.90"],[63647638421891,"ADIDAS Sneaker XLG Runner Deluxe","SABBIA / 42","","179.90"],[63647638389123,"ADIDAS Sneaker XLG Runner Deluxe","SABBIA / 41","KZ7205","179.90"],[63647638356355,"ADIDAS Sneaker XLG Runner Deluxe","SABBIA / 40","KZ7205","179.90"],[63647638323587,"ADIDAS Sneaker XLG Runner Deluxe","SABBIA / 39","","179.90"],[63628723487107,"THE NORTH FACE Cropped Saikuru","NERO / XL","NF0A89JCKTO","199.99"],[63628723454339,"THE NORTH FACE Cropped Saikuru","NERO / L","NF0A89JCKTO","199.99"],[63628723421571,"THE NORTH FACE Cropped Saikuru","NERO / M","NF0A89JCKTO","199.99"],[63625844982147,"TIMBERLAND PREMIUM PLATFORM","CUOIO / 41","TIMBERLAND PREMIUM PLATFORM","160.00"],[63625844949379,"TIMBERLAND PREMIUM PLATFORM","CUOIO / 39","TIMBERLAND PREMIUM PLATFORM","160.00"],[63625844916611,"TIMBERLAND PREMIUM PLATFORM","CUOIO / 38","TIMBERLAND PREMIUM PLATFORM","160.00"],[63625844883843,"TIMBERLAND PREMIUM PLATFORM","CUOIO / 37","TIMBERLAND PREMIUM PLATFORM","160.00"],[63625385836931,"TIMBERLAND PREMIUM","CUOIO / 43","TIMBERLAND  PREMIUM","180.00"],[63625385804163,"TIMBERLAND PREMIUM","CUOIO / 43,5","TIMBERLAND  PREMIUM","180.00"],[63625385705859,"TIMBERLAND PREMIUM","CUOIO / 42","TIMBERLAND  PREMIUM","180.00"],[63625385673091,"TIMBERLAND PREMIUM","CUOIO / 41","TIMBERLAND  PREMIUM","180.00"],[63625385640323,"TIMBERLAND PREMIUM","CUOIO / 40","TIMBERLAND  PREMIUM","180.00"],[63625385607555,"TIMBERLAND PREMIUM","CUOIO / 39","TIMBERLAND  PREMIUM","150.00"],[63625385574787,"TIMBERLAND PREMIUM","CUOIO / 38","TIMBERLAND  PREMIUM","150.00"],[63625385542019,"TIMBERLAND PREMIUM","CUOIO / 37","","150.00"],[63625385509251,"TIMBERLAND PREMIUM","CUOIO / 36","TIMBERLAND  PREMIUM","150.00"],[63624054866307,"Giubbotto Bomber Calvin Klein","NERO-BIANCO / XL","j30j325584","150.00"],[63624054768003,"Giubbotto Bomber Calvin Klein","NERO-BIANCO / L","j30j325584","150.00"],[63624054702467,"Giubbotto Bomber Calvin Klein","NERO-OTTANIO / 3XL","j30j325584","150.00"],[63624054669699,"Giubbotto Bomber Calvin Klein","NERO-OTTANIO / M","j30j325584","150.00"],[63624054636931,"Giubbotto Bomber Calvin Klein","NERO-OTTANIO / L","j30j325584","150.00"],[63596789170563,"Tuta Adidas Ragazzo Tiberio 3-Stripes","GRIGIO / 13/14 Anni","JI6214 JC6660 JI6208","59.90"],[63596789105027,"Tuta Adidas Ragazzo Tiberio 3-Stripes","GRIGIO / 7/8 Anni","JI6214 JC6660 JI6208","59.90"],[63596789072259,"Tuta Adidas Ragazzo Tiberio 3-Stripes","NERO-GIALLO / 13/14 Anni","JI6214 JC6660 JI6208","59.90"],[63596789039491,"Tuta Adidas Ragazzo Tiberio 3-Stripes","NERO-GIALLO / 11/12 Anni","JI6214 JC6660 JI6208","59.90"],[63596788973955,"Tuta Adidas Ragazzo Tiberio 3-Stripes","NERO-ROSSO / 13/14 Anni","JI6214 JC6660 JI6208","59.90"],[63596674285955,"Tuta Adidas Bimba Rosa","ROSA / 5/6 Anni","JI6208","49.90"],[63596674253187,"Tuta Adidas Bimba Rosa","ROSA / 4/5 Anni","JI6208","49.90"],[63596419252611,"Tuta Adidas Bambino Tiberio 3-","NERO-GRIGIO / 15/16 Anni","JC7520","69.90"],[63596419219843,"Tuta Adidas Bambino Tiberio 3-","NERO-GRIGIO / 13/14 Anni","JC7520","69.90"],[63596419154307,"Tuta Adidas Bambino Tiberio 3-","NERO-GRIGIO / 9/10 Anni","JC7520","69.90"],[63596419121539,"Tuta Adidas Bambino Tiberio 3-","NERO-GRIGIO / 7/8 Anni","JC7520","69.90"],[63596001919363,"Tuta Adidas Donna con Cappuccio","FUCSIA / M","KQ7575","79.90"],[63596001886595,"Tuta Adidas Donna con Cappuccio","FUCSIA / S","KQ7575","79.90"],[63596001853827,"Tuta Adidas Donna con Cappuccio","FUCSIA / XS","KQ7575","79.90"],[63595035623811,"Tuta Adidas Donna con Cappuccio","VIOLA / L","KF8402 KF8425","95.00"],[63595035591043,"Tuta Adidas Donna con Cappuccio","VIOLA / M","KF8402 KF8425","95.00"],[63595035558275,"Tuta Adidas Donna con Cappuccio","VIOLA / S","KF8402 KF8425","95.00"],[63559589495171,"ADIDAS Essentials Tuta Bambino Cozy Explorer","NERO-GRIGIO / 5/6 Anni","JM0880","59.90"],[63559589462403,"ADIDAS Essentials Tuta Bambino Cozy Explorer","NERO-GRIGIO / 4/5 Anni","JM0880","59.90"],[63559589429635,"ADIDAS Essentials Tuta Bambino Cozy Explorer","NERO-GRIGIO / 3/4 Anni","JM0880","59.90"],[63559150174595,"ADIDAS TUTA","ROSA-ANTICO / L","jv9893-jv9896","120.00"],[63559150141827,"ADIDAS TUTA","ROSA-ANTICO / M","jv9893-jv9896","120.00"],[63558708560259,"ADIDAS Tuta Bambino Cappuccio","VERDE-MILITARE / 5/6 Anni","KC9726","59.00"],[63558708527491,"ADIDAS Tuta Bambino Cappuccio","VERDE-MILITARE / 4/5 Anni","KC9726","59.00"]]; // [variant_id, prodotto, variante, sku, prezzo]
+const IN_NEGOZIO = "0FF1", VENDUTO = "0FF0";
+const $ = id => document.getElementById(id);
+const byId = new Map(CATALOGO.map(r => [r[0], r]));
+let ctrl = null;
+
+// ---------- codice EPC ----------
+const hex = (n, w) => n.toString(16).toUpperCase().padStart(w, "0");
+const creaEpc = (vid, ser, venduto) => (venduto ? VENDUTO : IN_NEGOZIO) + hex(vid, 14) + hex(ser, 6);
+function leggiEpc(t) {
+  t = (t || "").trim().toUpperCase();
+  if (!/^0FF[01][0-9A-F]{20}$/.test(t)) return null;
+  return { venduto: t.startsWith(VENDUTO), vid: parseInt(t.slice(4, 18), 16), ser: parseInt(t.slice(18), 16) };
+}
+function prossimoSeriale(vid) {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem("officina_seriali") || "{}"); } catch (e) {}
+  s[vid] = (s[vid] || 0) + 1;
+  try { localStorage.setItem("officina_seriali", JSON.stringify(s)); } catch (e) {}
+  return s[vid];
+}
+const nome = vid => { const r = byId.get(vid); return r ? `${r[1]} · ${r[2]}` : `Variante ${vid} (non nel catalogo di prova)`; };
+const prezzo = vid => { const r = byId.get(vid); return r ? `${r[4]} €` : ""; };
+
+// ---------- schermo ----------
+function show(big, small = "", epc = "", cls = "") {
+  $("big").textContent = big; $("small").textContent = small; $("epc").textContent = epc;
+  $("screen").className = cls;
+}
+function log(txt) {
+  const li = document.createElement("li");
+  const ora = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  li.innerHTML = `<b></b> — `; li.querySelector("b").textContent = ora; li.append(txt);
+  const ul = $("log"); if (ul.dataset.used !== "1") { ul.innerHTML = ""; ul.dataset.used = "1"; }
+  ul.prepend(li);
+  while (ul.children.length > 20) ul.lastChild.remove();
+}
+function beep(alarm) {
+  try { navigator.vibrate?.(alarm ? [300, 120, 300, 120, 300] : 80); } catch (e) {}
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)();
+    const o = a.createOscillator(), g = a.createGain();
+    o.connect(g); g.connect(a.destination);
+    o.type = alarm ? "square" : "sine"; o.frequency.value = alarm ? 880 : 1320; g.gain.value = .15;
+    o.start(); o.stop(a.currentTime + (alarm ? 1.2 : .12));
+  } catch (e) {}
+}
+
+// ---------- NFC ----------
+const nfcOk = "NDEFReader" in window;
+$("mode").textContent = nfcOk
+  ? "NFC pronto · i dati restano sugli adesivi e su questo telefono"
+  : "NFC non disponibile qui: apri questa pagina in Chrome su Android, con l'NFC attivo.";
+
+function stop() { ctrl?.abort(); ctrl = null; $("stop").style.display = "none"; }
+$("stop").onclick = () => { stop(); show("Annullato", "Scegli un'altra operazione."); };
+
+function testoDa(ev) {
+  for (const r of ev.message.records) {
+    if (r.recordType === "text") return new TextDecoder(r.encoding || "utf-8").decode(r.data);
+  }
+  return "";
+}
+
+// Avvia la lettura; quando arriva un adesivo chiama onTag(testo, reader)
+async function attendiAdesivo(msg, onTag) {
+  if (!nfcOk) { show("NFC non disponibile", "Serve Chrome su Android con l'NFC attivo."); return; }
+  stop();
+  ctrl = new AbortController();
+  const reader = new NDEFReader();
+  show("Avvicina l'adesivo", msg, "", "wait");
+  $("stop").style.display = "block";
+  try {
+    await reader.scan({ signal: ctrl.signal });
+    let busy = false;
+    reader.onreadingerror = () => show("Non riesco a leggere", "Tieni il telefono fermo sull'adesivo e riprova.", "", "wait");
+    reader.onreading = async ev => {
+      if (busy) return; busy = true;
+      try { await onTag(testoDa(ev), reader); }
+      catch (e) { show("Errore", String(e.message || e), "", "alarm"); }
+      finally { stop(); }
+    };
+  } catch (e) {
+    stop();
+    show("NFC bloccato", e.name === "NotAllowedError" ? "Consenti l'accesso all'NFC quando Chrome lo chiede." : String(e.message || e), "", "alarm");
+  }
+}
+async function scrivi(reader, testo) {
+  await reader.write({ records: [{ recordType: "text", data: testo }] });
+}
+
+// ---------- azioni ----------
+$("b-leggi").onclick = () => { $("pick").style.display = "none"; attendiAdesivo("Lettura del capo…", async t => {
+  const d = leggiEpc(t);
+  if (!d) { show("Adesivo vuoto o non di Officina", t ? `Contiene: ${t}` : "Puoi associarlo a un prodotto."); beep(false); return; }
+  show(nome(d.vid), `${prezzo(d.vid)} · pezzo n. ${d.ser} · ${d.venduto ? "VENDUTO" : "IN NEGOZIO"}`, t, d.venduto ? "good" : "");
+  beep(false); log(`Letto: ${nome(d.vid)} (${d.venduto ? "venduto" : "in negozio"})`);
+}); };
+
+function cambiaStato(venduto) {
+  $("pick").style.display = "none";
+  attendiAdesivo(venduto ? "Vendita del capo…" : "Reso del capo…", async (t, reader) => {
+    const d = leggiEpc(t);
+    if (!d) { show("Adesivo non associato", "Prima usa Associa."); return; }
+    if (d.venduto === venduto) { show(venduto ? "Già venduto" : "Già in negozio", nome(d.vid), t); return; }
+    const nuovo = creaEpc(d.vid, d.ser, venduto);
+    await scrivi(reader, nuovo);
+    show(venduto ? "Venduto" : "Reso registrato", `${nome(d.vid)} · pezzo n. ${d.ser}`, nuovo, venduto ? "good" : "");
+    beep(false); log(`${venduto ? "Venduto" : "Reso"}: ${nome(d.vid)} (pezzo ${d.ser})`);
+  });
+}
+$("b-vendi").onclick = () => cambiaStato(true);
+$("b-reso").onclick = () => cambiaStato(false);
+
+$("b-porta").onclick = () => { $("pick").style.display = "none"; attendiAdesivo("Fai finta di uscire dalla porta col capo…", async t => {
+  const d = leggiEpc(t);
+  if (d && !d.venduto) {
+    show("ALLARME", `Sta uscendo un capo NON venduto: ${nome(d.vid)}, pezzo n. ${d.ser}`, t, "alarm");
+    beep(true); log(`ALLARME porta: ${nome(d.vid)}`);
+  } else {
+    show("Porta: tutto ok", d ? `${nome(d.vid)} è venduto` : "Adesivo non di Officina", t, "good");
+    beep(false); log("Porta ok");
+  }
+}); };
+
+// Associa: cerca il prodotto, poi scrive l'adesivo
+$("b-associa").onclick = () => {
+  stop(); $("pick").style.display = "block"; $("q").value = ""; render(""); $("q").focus();
+  show("Associa", "Cerca il prodotto qui sotto e toccalo.");
+};
+const norm = s => s.toLowerCase().replace(/[\/·–-]/g, " ");
+function render(q) {
+  const parole = norm(q).split(/\s+/).filter(Boolean);
+  const res = CATALOGO.filter(r => { const t = norm(`${r[1]} ${r[2]} ${r[3]}`); return parole.every(p => t.includes(p)); }).slice(0, 30);
+  const ul = $("list"); ul.innerHTML = "";
+  for (const r of res) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    const t = document.createElement("b"), s = document.createElement("span");
+    t.textContent = r[1]; s.textContent = `${r[2]} · ${r[4]} €${r[3] ? " · " + r[3] : ""}`;
+    b.append(t, s); b.onclick = () => associa(r); li.append(b); ul.append(li);
+  }
+  if (!res.length) ul.innerHTML = "<li style='color:var(--soft)'>Nessun prodotto trovato.</li>";
+}
+$("q").addEventListener("input", e => render(e.target.value));
+function associa(r) {
+  $("pick").style.display = "none";
+  attendiAdesivo(`${r[1]} · ${r[2]}`, async (t, reader) => {
+    if (leggiEpc(t)) { show("Adesivo già usato", `Contiene già: ${nome(leggiEpc(t).vid)}. Usa un adesivo nuovo.`, t, "alarm"); return; }
+    const ser = prossimoSeriale(r[0]);
+    const epc = creaEpc(r[0], ser, false);
+    await scrivi(reader, epc);
+    show("Associato", `${r[1]} · ${r[2]} · pezzo n. ${ser} · IN NEGOZIO`, epc);
+    beep(false); log(`Associato: ${r[1]} · ${r[2]} (pezzo ${ser})`);
+  });
+}
+}
+</script>
+</body>
+</html>
